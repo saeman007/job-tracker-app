@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import StatusBadge from './StatusBadge.vue'
-import { STATUS_OPTIONS, formatShortDate, getFollowUpState } from '../utils/jobs'
+import { STATUS_OPTIONS, formatShortDate, getFollowUpState, safeHttpUrl } from '../utils/jobs'
 
 const props = defineProps({
   job: {
@@ -39,8 +39,8 @@ const isTemp = computed(() => String(props.job.id || '').startsWith('temp-'))
             {{ job.company }}
           </h3>
           <a
-            v-if="job.job_link"
-            :href="job.job_link"
+            v-if="safeHttpUrl(job.job_link)"
+            :href="safeHttpUrl(job.job_link)"
             target="_blank"
             rel="noopener noreferrer"
             :aria-label="`Open job posting for ${job.company} ${job.role}`"

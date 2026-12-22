@@ -1,28 +1,51 @@
+import { useAuthStore } from '../stores/authStore'
+
 const REQUEST_TIMEOUT_MS = 20000
 
-function getConfig() {
+function getApiUrl() {
   const url = String(import.meta.env.VITE_API_URL || '').trim()
-  const token = String(import.meta.env.VITE_API_TOKEN || '').trim()
-
-  if (!url || !token) {
-    throw new Error(
-      'Missing API configuration. Set VITE_API_URL and VITE_API_TOKEN in your .env file.'
-    )
+  if (!url) {
+    throw new Error('Missing API configuration. Set VITE_API_URL in your .env file.')
   }
-
-  return { url, token }
+  return url
 }
 
-async function request(url, options = {}) {
+function createTaggedError(message, code = null) {
+  const err = new Error(message)
+  if (code) err.code = code
+  return err
+}
+
+function getValidIdToken() {
+  const auth = useAuthStore()
+  const token = auth.ensureValidToken()
+  if (!token) {
+    throw createTaggedError('Your session has expired. Please sign in again.', 'UNAUTHORIZED')
+  }
+  return token
+}
+
+async function postAction(action, bodyFields = {}) {
+  const url = getApiUrl()
+  const token = getValidIdToken()
+
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
 
   let response
   try {
+    // Send JSON as text/plain to avoid CORS preflight (OPTIONS) requests with Apps Script.
+    // Sending "list" via POST also keeps the Google ID token out of URL query logs.
     response = await fetch(url, {
-      ...options,
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       redirect: 'follow',
       signal: controller.signal,
+      body: JSON.stringify({
+        action,
+        token,
+        ...bodyFields,
+      }),
     })
   } catch (err) {
     if (err && err.name === 'AbortError') {
@@ -48,7 +71,10 @@ async function request(url, options = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(payload?.error || `Request failed with status ${response.status}.`)
+    throw createTaggedError(
+      payload?.error || `Request failed with status ${response.status}.`,
+      payload?.code || null
+    )
   }
 
   if (!payload || typeof payload.success !== 'boolean') {
@@ -56,57 +82,31 @@ async function request(url, options = {}) {
   }
 
   if (!payload.success) {
-    throw new Error(payload.error || 'The server rejected the request.')
+    const errorMsg = payload.error || 'The server rejected the request.'
+    if (payload.code === 'UNAUTHORIZED' || /^unauthorized/i.test(errorMsg)) {
+      const auth = useAuthStore()
+      auth.logout(errorMsg)
+      throw createTaggedError(errorMsg, 'UNAUTHORIZED')
+    }
+    throw createTaggedError(errorMsg, payload.code || null)
   }
 
   return payload.data
 }
 
 export async function list() {
-  const { url, token } = getConfig()
-  const separator = url.includes('?') ? '&' : '?'
-  const endpoint = `${url}${separator}action=list&token=${encodeURIComponent(token)}`
-  const data = await request(endpoint, { method: 'GET' })
+  const data = await postAction('list')
   return Array.isArray(data) ? data : []
 }
 
 export async function create(jobData) {
-  const { url, token } = getConfig()
-  // Use text/plain to avoid CORS preflight (OPTIONS) requests with Apps Script.
-  return request(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({
-      action: 'create',
-      token,
-      data: jobData,
-    }),
-  })
+  return postAction('create', { data: jobData })
 }
 
 export async function update(id, updates) {
-  const { url, token } = getConfig()
-  return request(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({
-      action: 'update',
-      token,
-      id,
-      data: updates,
-    }),
-  })
+  return postAction('update', { id, data: updates })
 }
 
 export async function remove(id) {
-  const { url, token } = getConfig()
-  return request(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({
-      action: 'delete',
-      token,
-      id,
-    }),
-  })
+  return postAction('delete', { id })
 }

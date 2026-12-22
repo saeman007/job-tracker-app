@@ -1,6 +1,6 @@
 <script setup>
 import StatusBadge from './StatusBadge.vue'
-import { STATUS_OPTIONS, formatShortDate, getFollowUpState } from '../utils/jobs'
+import { STATUS_OPTIONS, formatShortDate, getFollowUpState, safeHttpUrl } from '../utils/jobs'
 
 defineProps({
   jobs: {
@@ -74,8 +74,8 @@ function isTemp(job) {
                       {{ job.company }}
                     </span>
                     <a
-                      v-if="job.job_link"
-                      :href="job.job_link"
+                      v-if="safeHttpUrl(job.job_link)"
+                      :href="safeHttpUrl(job.job_link)"
                       target="_blank"
                       rel="noopener noreferrer"
                       :aria-label="`Open job posting for ${job.company} ${job.role}`"

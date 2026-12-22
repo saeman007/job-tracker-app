@@ -15,6 +15,17 @@ export const SOURCE_OPTIONS = [
   'Other',
 ]
 
+export const MAX_LENGTHS = {
+  company: 150,
+  role: 150,
+  location: 150,
+  job_link: 2000,
+  salary: 100,
+  contact_person: 120,
+  contact_email: 254,
+  notes: 4000,
+}
+
 export const CSV_HEADERS = [
   'id',
   'company',
@@ -77,6 +88,21 @@ export function isValidHttpUrl(value) {
     return parsed.protocol === 'http:' || parsed.protocol === 'https:'
   } catch {
     return false
+  }
+}
+
+/**
+ * Returns a safe http(s) URL string for href attributes, or null otherwise.
+ * Prevents javascript:/data: links even if a sheet cell is edited manually.
+ */
+export function safeHttpUrl(value) {
+  const trimmed = String(value || '').trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null
+  } catch {
+    return null
   }
 }
 

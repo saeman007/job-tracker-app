@@ -1,7 +1,9 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
+import { useAuthStore } from './stores/authStore'
 import { useJobsStore } from './stores/jobsStore'
 import { exportJobsToCsv } from './utils/jobs'
+import LoginView from './components/LoginView.vue'
 import StatsBar from './components/StatsBar.vue'
 import FilterBar from './components/FilterBar.vue'
 import JobTable from './components/JobTable.vue'
@@ -12,6 +14,7 @@ import ToastHost from './components/ToastHost.vue'
 
 const THEME_KEY = 'job-tracker-theme'
 
+const authStore = useAuthStore()
 const store = useJobsStore()
 
 const isDark = ref(false)
@@ -35,6 +38,24 @@ function toggleTheme() {
   } catch {
     // Ignore storage errors (private mode, blocked storage).
   }
+}
+
+function resetLocalUi() {
+  formModalOpen.value = false
+  editingJob.value = null
+  formSubmitting.value = false
+  deleteTarget.value = null
+  deleting.value = false
+}
+
+function handleSignedIn() {
+  store.fetchJobs()
+}
+
+function handleLogout() {
+  resetLocalUi()
+  store.reset()
+  authStore.logout()
 }
 
 function openCreateModal() {
@@ -109,14 +130,34 @@ function handleExportCsv() {
   )
 }
 
+watch(
+  () => authStore.isAuthenticated,
+  (isAuth) => {
+    if (!isAuth) {
+      resetLocalUi()
+      store.reset()
+    }
+  }
+)
+
 onMounted(() => {
   syncThemeState()
-  store.fetchJobs()
+  authStore.init()
+  if (authStore.isAuthenticated) {
+    store.fetchJobs()
+  }
 })
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+  <LoginView
+    v-if="!authStore.isAuthenticated"
+    :is-dark="isDark"
+    @signed-in="handleSignedIn"
+    @toggle-theme="toggleTheme"
+  />
+
+  <div v-else class="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
     <!-- Top Header -->
     <header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85">
       <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
@@ -147,6 +188,22 @@ onMounted(() => {
         </div>
 
         <div class="flex items-center gap-2">
+          <!-- Signed-in user chip -->
+          <div
+            v-if="authStore.user"
+            class="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600 md:flex dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+            :title="authStore.user.email"
+          >
+            <img
+              v-if="authStore.user.picture"
+              :src="authStore.user.picture"
+              :alt="authStore.user.name"
+              class="h-5 w-5 rounded-full object-cover"
+              referrerpolicy="no-referrer"
+            />
+            <span class="max-w-[160px] truncate font-medium">{{ authStore.user.email }}</span>
+          </div>
+
           <!-- Refresh -->
           <button
             type="button"
@@ -190,6 +247,29 @@ onMounted(() => {
                 clip-rule="evenodd"
               />
             </svg>
+          </button>
+
+          <!-- Logout -->
+          <button
+            type="button"
+            aria-label="Sign out"
+            title="Sign out"
+            class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+            @click="handleLogout"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                d="M3 4.25A2.25 2.25 0 015.25 2h5.5A2.25 2.25 0 0113 4.25v2a.75.75 0 01-1.5 0v-2a.75.75 0 00-.75-.75h-5.5a.75.75 0 00-.75.75v11.5c0 .414.336.75.75.75h5.5a.75.75 0 00.75-.75v-2a.75.75 0 011.5 0v2A2.25 2.25 0 0110.75 18h-5.5A2.25 2.25 0 013 15.75V4.25z"
+                clip-rule="evenodd"
+              />
+              <path
+                fill-rule="evenodd"
+                d="M19 10a.75.75 0 00-.75-.75H8.704l1.048-.943a.75.75 0 10-1.004-1.114l-2.5 2.25a.75.75 0 000 1.114l2.5 2.25a.75.75 0 101.004-1.114l-1.048-.943h9.546A.75.75 0 0019 10z"
+                clip-rule="evenodd"
+              />
+            </svg>
+            <span class="hidden sm:inline">Sign out</span>
           </button>
 
           <!-- Add Job -->

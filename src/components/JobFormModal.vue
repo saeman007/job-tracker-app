@@ -3,6 +3,7 @@ import { reactive, ref, watch, nextTick, onUnmounted } from 'vue'
 import {
   STATUS_OPTIONS,
   SOURCE_OPTIONS,
+  MAX_LENGTHS,
   getTodayLocalIso,
   isValidHttpUrl,
   isValidEmail,
@@ -45,17 +46,19 @@ const form = reactive({
 const errors = reactive({
   company: '',
   role: '',
+  location: '',
   status: '',
   job_link: '',
+  salary: '',
+  contact_person: '',
   contact_email: '',
+  notes: '',
 })
 
 function resetErrors() {
-  errors.company = ''
-  errors.role = ''
-  errors.status = ''
-  errors.job_link = ''
-  errors.contact_email = ''
+  Object.keys(errors).forEach((key) => {
+    errors[key] = ''
+  })
 }
 
 function hydrateForm(job) {
@@ -136,6 +139,13 @@ function validate() {
   if (form.contact_email.trim() && !isValidEmail(form.contact_email.trim())) {
     errors.contact_email = 'Enter a valid email address.'
     valid = false
+  }
+
+  for (const [field, maxLen] of Object.entries(MAX_LENGTHS)) {
+    if (form[field].trim().length > maxLen) {
+      errors[field] = `Must be ${maxLen} characters or fewer.`
+      valid = false
+    }
   }
 
   return valid
@@ -220,6 +230,7 @@ const labelClass = 'block text-xs font-medium text-slate-700 dark:text-slate-300
                   v-model="form.company"
                   type="text"
                   required
+                  :maxlength="MAX_LENGTHS.company"
                   placeholder="Acme Corp"
                   :class="[inputClass, errors.company ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20' : '']"
                   :aria-invalid="Boolean(errors.company)"
@@ -239,6 +250,7 @@ const labelClass = 'block text-xs font-medium text-slate-700 dark:text-slate-300
                   v-model="form.role"
                   type="text"
                   required
+                  :maxlength="MAX_LENGTHS.role"
                   placeholder="Senior Frontend Engineer"
                   :class="[inputClass, errors.role ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20' : '']"
                   :aria-invalid="Boolean(errors.role)"
@@ -285,9 +297,13 @@ const labelClass = 'block text-xs font-medium text-slate-700 dark:text-slate-300
                   id="job-location"
                   v-model="form.location"
                   type="text"
+                  :maxlength="MAX_LENGTHS.location"
                   placeholder="Remote / Bengaluru"
                   :class="inputClass"
                 />
+                <p v-if="errors.location" class="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                  {{ errors.location }}
+                </p>
               </div>
 
               <!-- Salary -->
@@ -297,9 +313,13 @@ const labelClass = 'block text-xs font-medium text-slate-700 dark:text-slate-300
                   id="job-salary"
                   v-model="form.salary"
                   type="text"
+                  :maxlength="MAX_LENGTHS.salary"
                   placeholder="e.g. $120k or 24 LPA"
                   :class="inputClass"
                 />
+                <p v-if="errors.salary" class="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                  {{ errors.salary }}
+                </p>
               </div>
 
               <!-- Job Link -->
@@ -309,6 +329,7 @@ const labelClass = 'block text-xs font-medium text-slate-700 dark:text-slate-300
                   id="job-link"
                   v-model="form.job_link"
                   type="url"
+                  :maxlength="MAX_LENGTHS.job_link"
                   placeholder="https://company.com/careers/role"
                   :class="[inputClass, errors.job_link ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20' : '']"
                   :aria-invalid="Boolean(errors.job_link)"
@@ -347,9 +368,13 @@ const labelClass = 'block text-xs font-medium text-slate-700 dark:text-slate-300
                   id="job-contact-person"
                   v-model="form.contact_person"
                   type="text"
+                  :maxlength="MAX_LENGTHS.contact_person"
                   placeholder="Recruiter or hiring manager"
                   :class="inputClass"
                 />
+                <p v-if="errors.contact_person" class="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                  {{ errors.contact_person }}
+                </p>
               </div>
 
               <!-- Contact Email -->
@@ -359,6 +384,7 @@ const labelClass = 'block text-xs font-medium text-slate-700 dark:text-slate-300
                   id="job-contact-email"
                   v-model="form.contact_email"
                   type="email"
+                  :maxlength="MAX_LENGTHS.contact_email"
                   placeholder="recruiter@company.com"
                   :class="[inputClass, errors.contact_email ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20' : '']"
                   :aria-invalid="Boolean(errors.contact_email)"
@@ -375,9 +401,13 @@ const labelClass = 'block text-xs font-medium text-slate-700 dark:text-slate-300
                   id="job-notes"
                   v-model="form.notes"
                   rows="3"
+                  :maxlength="MAX_LENGTHS.notes"
                   placeholder="Interview rounds, referral details, takeaways..."
                   :class="inputClass"
                 />
+                <p v-if="errors.notes" class="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                  {{ errors.notes }}
+                </p>
               </div>
             </div>
 

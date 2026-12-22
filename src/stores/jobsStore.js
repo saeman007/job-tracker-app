@@ -112,6 +112,19 @@ export const useJobsStore = defineStore('jobs', {
       this.sourceFilter = 'All'
     },
 
+    reset() {
+      this.jobs = []
+      this.loading = false
+      this.hasLoaded = false
+      this.error = null
+      this.searchQuery = ''
+      this.statusFilter = 'All'
+      this.sourceFilter = 'All'
+      this.sortOrder = 'newest'
+      this.pendingIds = {}
+      this.toasts = []
+    },
+
     isPending(id) {
       return Boolean(this.pendingIds[id])
     },
@@ -124,6 +137,10 @@ export const useJobsStore = defineStore('jobs', {
         this.jobs = rows
         this.hasLoaded = true
       } catch (err) {
+        if (err?.code === 'UNAUTHORIZED') {
+          this.reset()
+          return
+        }
         this.error = err?.message || 'Failed to load job applications.'
       } finally {
         this.loading = false
@@ -155,6 +172,10 @@ export const useJobsStore = defineStore('jobs', {
         return created
       } catch (err) {
         this.jobs = this.jobs.filter((item) => item.id !== tempId)
+        if (err?.code === 'UNAUTHORIZED') {
+          this.reset()
+          throw err
+        }
         const message = err?.message || 'Could not add job application.'
         this.notify(message, 'error', 5000)
         throw err
@@ -189,6 +210,10 @@ export const useJobsStore = defineStore('jobs', {
         )
         return updated
       } catch (err) {
+        if (err?.code === 'UNAUTHORIZED') {
+          this.reset()
+          throw err
+        }
         const currentIdx = this.jobs.findIndex((item) => item.id === id)
         if (currentIdx !== -1) {
           this.jobs.splice(currentIdx, 1, previous)
@@ -223,6 +248,10 @@ export const useJobsStore = defineStore('jobs', {
         await jobsApi.remove(id)
         this.notify(`Deleted "${snapshot.company} — ${snapshot.role}".`, 'success')
       } catch (err) {
+        if (err?.code === 'UNAUTHORIZED') {
+          this.reset()
+          throw err
+        }
         const restoreIdx = Math.min(idx, this.jobs.length)
         this.jobs.splice(restoreIdx, 0, snapshot)
         const message = err?.message || 'Could not delete job application. Restored row.'
